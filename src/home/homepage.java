@@ -14,7 +14,6 @@ public class homepage extends JFrame {
     private JPanel recentListPanel;
     private JPanel savedListPanel;
 
-    // UI Colors matching the reference image
     private final Color SIDEBAR_BG = new Color(20, 20, 20);
     private final Color MAIN_BG = new Color(245, 245, 245);
     private final Color CARD_BG = Color.WHITE;
@@ -34,8 +33,6 @@ public class homepage extends JFrame {
 
         initUI();
         loadFiles();
-        // Wait briefly for UI components to be created
-        // then reload files to populate the panels
         SwingUtilities.invokeLater(this::reloadFiles);
     }
 
@@ -174,7 +171,6 @@ public class homepage extends JFrame {
                 new ui.JournalFrame(new model.User(0, username, "", "")).setVisible(true);
                 dispose();
             }
-            // Add other navigation as needed
         });
 
         return btn;
@@ -186,7 +182,6 @@ public class homepage extends JFrame {
         recentListPanel.setLayout(new BoxLayout(recentListPanel, BoxLayout.Y_AXIS));
         recentListPanel.setBackground(CARD_BG);
 
-        // We'll update this in loadFiles()
         card.add(new JScrollPane(recentListPanel), BorderLayout.CENTER);
         return card;
     }
@@ -197,7 +192,6 @@ public class homepage extends JFrame {
         savedListPanel.setLayout(new BoxLayout(savedListPanel, BoxLayout.Y_AXIS));
         savedListPanel.setBackground(CARD_BG);
 
-        // We'll update this in loadFiles()
         card.add(new JScrollPane(savedListPanel), BorderLayout.CENTER);
         return card;
     }
@@ -316,6 +310,10 @@ public class homepage extends JFrame {
         nameLabel.setFont(new Font("Segoe UI", Font.PLAIN, 15));
         nameLabel.setForeground(TEXT_DARK);
 
+        // Action buttons container on the right (Open + Delete)
+        JPanel buttonPanel = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 0));
+        buttonPanel.setBackground(CARD_BG);
+
         JButton openBtn = new JButton("Open");
         openBtn.setFont(new Font("Segoe UI", Font.BOLD, 14));
         openBtn.setForeground(TEXT_DARK);
@@ -324,12 +322,46 @@ public class homepage extends JFrame {
         openBtn.setCursor(new Cursor(Cursor.HAND_CURSOR));
         openBtn.addActionListener(e -> openJournalFile(name));
 
+        JButton deleteBtn = new JButton("Delete");
+        deleteBtn.setFont(new Font("Segoe UI", Font.BOLD, 14));
+        deleteBtn.setForeground(new Color(200, 50, 50)); // Red accent for delete
+        deleteBtn.setBackground(CARD_BG);
+        deleteBtn.setBorder(null);
+        deleteBtn.setCursor(new Cursor(Cursor.HAND_CURSOR));
+        deleteBtn.addActionListener(e -> deleteJournalFile(name));
+
+        buttonPanel.add(openBtn);
+        buttonPanel.add(deleteBtn);
+
         row.add(nameLabel, BorderLayout.WEST);
-        row.add(openBtn, BorderLayout.EAST);
+        row.add(buttonPanel, BorderLayout.EAST);
         row.add(Box.createVerticalGlue(), BorderLayout.SOUTH);
         row.setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, new Color(240, 240, 240)));
 
         return row;
+    }
+
+    private void deleteJournalFile(String fileNameOnly) {
+        String clean = fileNameOnly.trim();
+        String fullFileName = "journal_" + username + "_" + clean + ".txt";
+        File file = new File(fullFileName);
+
+        int confirm = JOptionPane.showConfirmDialog(
+                this,
+                "Are you sure you want to delete '" + clean + "'?",
+                "Confirm Deletion",
+                JOptionPane.YES_NO_OPTION,
+                JOptionPane.WARNING_MESSAGE
+        );
+
+        if (confirm == JOptionPane.YES_OPTION) {
+            if (file.exists() && file.delete()) {
+                JOptionPane.showMessageDialog(this, "File deleted successfully.");
+                loadFiles(); // Refresh the file lists
+            } else {
+                JOptionPane.showMessageDialog(this, "Error deleting file.", "Error", JOptionPane.ERROR_MESSAGE);
+            }
+        }
     }
 
     private void openJournalFile(String fileNameOnly) {

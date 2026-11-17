@@ -217,6 +217,7 @@ public class ledger extends JPanel {
         containerPanel.removeAll();
 
         Map<String, List<LedgerItem>> accountEntries = new HashMap<>();
+        Map<String, String> accountTypes = new HashMap<>();
         for (journal.JournalRecord rec : journalRef.allEntries) {
             if (rec.isVoided || rec.isAdjusting) continue;
 
@@ -225,6 +226,10 @@ public class ledger extends JPanel {
                 String accName = line.account.trim().toUpperCase();
                 accountEntries.putIfAbsent(accName, new ArrayList<>());
                 accountEntries.get(accName).add(new LedgerItem(rec.date, rec.description, line.debit, line.credit));
+                // Store the account type for sorting (use the first encountered type)
+                if (!accountTypes.containsKey(accName) && line.type != null) {
+                    accountTypes.put(accName, line.type.trim().toUpperCase());
+                }
             }
         }
 
@@ -234,9 +239,65 @@ public class ledger extends JPanel {
             noData.setForeground(TEXT_MUTED);
             containerPanel.add(noData);
         } else {
-            for (Map.Entry<String, List<LedgerItem>> entry : accountEntries.entrySet()) {
-                String accountTitle = entry.getKey();
-                List<LedgerItem> items = entry.getValue();
+            // Sort accounts to match columnar sequence: Asset → Liability → Equity → Revenue → Expense
+            Map<String, Integer> classificationOrder = new HashMap<>();
+            classificationOrder.put("ASSET", 1);
+            classificationOrder.put("LIABILITY", 2);
+            classificationOrder.put("EQUITY", 3);
+            classificationOrder.put("CAPITAL", 3);
+            classificationOrder.put("REVENUE", 4);
+            classificationOrder.put("INCOME", 4);
+            classificationOrder.put("EXPENSE", 5);
+
+            // Exact title order within each classification (matching the specified sequence)
+            Map<String, Integer> titleOrder = new HashMap<>();
+            // ASSETS (1-9)
+            titleOrder.put("CASH", 1);
+            titleOrder.put("ACCOUNTS RECEIVABLE", 2);
+            titleOrder.put("SUPPLIES", 3);
+            titleOrder.put("PREPAID INSURANCE", 4);
+            titleOrder.put("PREPAID RENT", 5);
+            titleOrder.put("VEHICLES", 6);
+            titleOrder.put("FURNITURE", 7);
+            titleOrder.put("EQUIPMENT", 8);
+            titleOrder.put("ACCUMULATED DEPRECIATION - EQUIPMENT", 9);
+            // LIABILITIES (10-13)
+            titleOrder.put("ACCOUNTS PAYABLE", 10);
+            titleOrder.put("SALARIES PAYABLE", 11);
+            titleOrder.put("UNEARNED REVENUE", 12);
+            titleOrder.put("NOTES PAYABLE", 13);
+            // OWNER'S EQUITY (14-15)
+            titleOrder.put("OWNER'S CAPITAL", 14);
+            titleOrder.put("OWNER'S DRAWING", 15);
+            // REVENUE (16)
+            titleOrder.put("SERVICE REVENUE", 16);
+            // EXPENSES (17-27)
+            titleOrder.put("ADVERTISING EXPENSE", 17);
+            titleOrder.put("DEPRECIATION EXPENSE", 18);
+            titleOrder.put("INSURANCE EXPENSE", 19);
+            titleOrder.put("MAINTENANCE EXPENSE", 20);
+            titleOrder.put("PROFESSIONAL FEES EXPENSE", 21);
+            titleOrder.put("RENT EXPENSE", 22);
+            titleOrder.put("REPAIRS EXPENSE", 23);
+            titleOrder.put("SALARIES EXPENSE", 24);
+            titleOrder.put("SUPPLIES EXPENSE", 25);
+            titleOrder.put("UTILITIES EXPENSE", 26);
+            titleOrder.put("INTEREST EXPENSE", 27);
+
+            List<String> sortedAccounts = new ArrayList<>(accountEntries.keySet());
+            sortedAccounts.sort((a, b) -> {
+                int orderA = classificationOrder.getOrDefault(accountTypes.getOrDefault(a, ""), 99);
+                int orderB = classificationOrder.getOrDefault(accountTypes.getOrDefault(b, ""), 99);
+                if (orderA != orderB) return Integer.compare(orderA, orderB);
+                // Within same classification, use exact title order
+                int titleOrderA = titleOrder.getOrDefault(a, 999);
+                int titleOrderB = titleOrder.getOrDefault(b, 999);
+                if (titleOrderA != titleOrderB) return Integer.compare(titleOrderA, titleOrderB);
+                return a.compareToIgnoreCase(b);
+            });
+
+            for (String accountTitle : sortedAccounts) {
+                List<LedgerItem> items = accountEntries.get(accountTitle);
 
                 List<LedgerItem> debits = new ArrayList<>();
                 List<LedgerItem> credits = new ArrayList<>();
@@ -275,9 +336,11 @@ public class ledger extends JPanel {
                 model.addRow(new Object[]{"", "TOTAL", String.format("%.2f", totalDr), "", "TOTAL", String.format("%.2f", totalCr)});
                 double balance = Math.abs(totalDr - totalCr);
                 if (totalDr >= totalCr) {
+                    // BALANCE label static in debit Explanation column (col 1), amount in Debit column (col 2)
                     model.addRow(new Object[]{"", "BALANCE", String.format("%.2f", balance), "", "", ""});
                 } else {
-                    model.addRow(new Object[]{"", "", "", "", "BALANCE", String.format("%.2f", balance)});
+                    // BALANCE label static in debit Explanation column (col 1), amount in Credit column (col 5)
+                    model.addRow(new Object[]{"", "BALANCE", "", "", "", String.format("%.2f", balance)});
                 }
 
                 JTable table = new JTable(model);

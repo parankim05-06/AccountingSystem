@@ -27,13 +27,7 @@ import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.util.List;
 
-/**
- * The dashboard you see after logging in (was "homepage" in the old project).
- *
- * The old version listed text FILES. Now everything lives in one database, so the
- * two lists show journal ENTRIES instead: the 5 newest, and all of them.
- * Double-click an entry (or press New Journal) to open the journal screen.
- */
+
 public class HomeFrame extends JFrame {
 
     private final User user;

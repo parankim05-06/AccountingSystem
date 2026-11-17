@@ -595,10 +595,49 @@ public class columnar extends JPanel {
         classificationOrder.put("INCOME", 4);
         classificationOrder.put("EXPENSE", 5);
 
+        // Exact title order within each classification (matching the specified sequence)
+        Map<String, Integer> titleOrder = new HashMap<>();
+        // ASSETS (1-9)
+        titleOrder.put("CASH", 1);
+        titleOrder.put("ACCOUNTS RECEIVABLE", 2);
+        titleOrder.put("SUPPLIES", 3);
+        titleOrder.put("PREPAID INSURANCE", 4);
+        titleOrder.put("PREPAID RENT", 5);
+        titleOrder.put("VEHICLES", 6);
+        titleOrder.put("FURNITURE", 7);
+        titleOrder.put("EQUIPMENT", 8);
+        titleOrder.put("ACCUMULATED DEPRECIATION - EQUIPMENT", 9);
+        // LIABILITIES (10-13)
+        titleOrder.put("ACCOUNTS PAYABLE", 10);
+        titleOrder.put("SALARIES PAYABLE", 11);
+        titleOrder.put("UNEARNED REVENUE", 12);
+        titleOrder.put("NOTES PAYABLE", 13);
+        // OWNER'S EQUITY (14-15)
+        titleOrder.put("OWNER'S CAPITAL", 14);
+        titleOrder.put("OWNER'S DRAWING", 15);
+        // REVENUE (16)
+        titleOrder.put("SERVICE REVENUE", 16);
+        // EXPENSES (17-27)
+        titleOrder.put("ADVERTISING EXPENSE", 17);
+        titleOrder.put("DEPRECIATION EXPENSE", 18);
+        titleOrder.put("INSURANCE EXPENSE", 19);
+        titleOrder.put("MAINTENANCE EXPENSE", 20);
+        titleOrder.put("PROFESSIONAL FEES EXPENSE", 21);
+        titleOrder.put("RENT EXPENSE", 22);
+        titleOrder.put("REPAIRS EXPENSE", 23);
+        titleOrder.put("SALARIES EXPENSE", 24);
+        titleOrder.put("SUPPLIES EXPENSE", 25);
+        titleOrder.put("UTILITIES EXPENSE", 26);
+        titleOrder.put("INTEREST EXPENSE", 27);
+
         accounts.sort((a, b) -> {
             int orderA = classificationOrder.getOrDefault(accountTypes.getOrDefault(a, ""), 99);
             int orderB = classificationOrder.getOrDefault(accountTypes.getOrDefault(b, ""), 99);
             if (orderA != orderB) return Integer.compare(orderA, orderB);
+            // Within same classification, use exact title order
+            int titleOrderA = titleOrder.getOrDefault(a, 999);
+            int titleOrderB = titleOrder.getOrDefault(b, 999);
+            if (titleOrderA != titleOrderB) return Integer.compare(titleOrderA, titleOrderB);
             return a.compareToIgnoreCase(b);
         });
 
@@ -806,6 +845,12 @@ datePicker.setDate(record.date);
                 return;
             }
 
+            // Validate account titles against predefined list (same as Journal form)
+            if (!journalRef.isValidAccountTitle(debitAccount) || !journalRef.isValidAccountTitle(creditAccount)) {
+                JOptionPane.showMessageDialog(this, "Invalid account title. Please select from the predefined account list.", "Validation Error", JOptionPane.WARNING_MESSAGE);
+                return;
+            }
+
             List<journal.EntryLine> updatedLines = new ArrayList<>();
             updatedLines.add(new journal.EntryLine(debitAccount, (String) debitType.getSelectedItem(), amount, 0.0));
             updatedLines.add(new journal.EntryLine(creditAccount, (String) creditType.getSelectedItem(), 0.0, amount));
@@ -885,8 +930,8 @@ datePicker.setDate(record.date);
             setBackground(Color.WHITE);
 
             mainScrollPane = new JScrollPane(mainTable,
-                    JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED,
-                    JScrollPane.HORIZONTAL_SCROLLBAR_AS_NEEDED);
+                    JScrollPane.VERTICAL_SCROLLBAR_ALWAYS,
+                    JScrollPane.HORIZONTAL_SCROLLBAR_ALWAYS);
             mainScrollPane.setBorder(BorderFactory.createEmptyBorder());
             mainScrollPane.setViewportBorder(BorderFactory.createEmptyBorder());
             mainScrollPane.getViewport().setBackground(Color.WHITE);
@@ -918,6 +963,12 @@ datePicker.setDate(record.date);
             centerPanel.add(mainScrollPane, BorderLayout.CENTER);
 
             add(centerPanel, BorderLayout.CENTER);
+
+            // Force the scroll pane to show the bottom by default if it's too long
+            SwingUtilities.invokeLater(() -> {
+                JScrollBar vBar = mainScrollPane.getVerticalScrollBar();
+                vBar.setValue(vBar.getMaximum());
+            });
         }
 
         private void syncVerticalScrolling() {

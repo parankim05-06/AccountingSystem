@@ -69,17 +69,78 @@ public class journal extends JPanel {
     private DatePicker datePicker;
 
     private final String[] ACCOUNT_CHOICES = {
+        // ASSETS (1-9)
         "CASH", "ACCOUNTS RECEIVABLE", "SUPPLIES", "PREPAID INSURANCE", "PREPAID RENT",
-        "EQUIPMENT", "ACCUMULATED DEPRECIATION - EQUIPMENT", "FURNITURE", "VEHICLES",
-        "ACCOUNTS PAYABLE", "UNEARNED REVENUE", "NOTES PAYABLE", "SALARIES PAYABLE",
-        "OWNER'S CAPITAL", "OWNER'S DRAWING", "SERVICE REVENUE", "EXPENSES",
-        "ADVERTISING EXPENSE", "UTILITIES EXPENSE", "SALARIES EXPENSE",
-        "MAINTENANCE EXPENSE", "PROFESSIONAL FEES EXPENSE", "REPAIRS EXPENSE",
-        "RENT EXPENSE", "INTEREST EXPENSE", "INSURANCE EXPENSE", "SUPPLIES EXPENSE",
-        "DEPRECIATION EXPENSE ACCOUNTS"
+        "VEHICLES", "FURNITURE", "EQUIPMENT", "ACCUMULATED DEPRECIATION - EQUIPMENT",
+        // LIABILITIES (10-13)
+        "ACCOUNTS PAYABLE", "SALARIES PAYABLE", "UNEARNED REVENUE", "NOTES PAYABLE",
+        // OWNER'S EQUITY (14-15)
+        "OWNER'S CAPITAL", "OWNER'S DRAWING",
+        // REVENUE (16)
+        "SERVICE REVENUE",
+        // EXPENSES (17-27)
+        "ADVERTISING EXPENSE", "DEPRECIATION EXPENSE", "INSURANCE EXPENSE",
+        "MAINTENANCE EXPENSE", "PROFESSIONAL FEES EXPENSE", "RENT EXPENSE",
+        "REPAIRS EXPENSE", "SALARIES EXPENSE", "SUPPLIES EXPENSE",
+        "UTILITIES EXPENSE", "INTEREST EXPENSE"
     };
 
-    // UI Colors matching Image #9
+    // Helper methods for mapping titles to types
+    private String[] getTitlesForType(String type) {
+        if (type == null) return ACCOUNT_CHOICES;
+        switch (type.toUpperCase()) {
+            case "ASSET":
+                return new String[]{
+                    "CASH", "ACCOUNTS RECEIVABLE", "SUPPLIES", "PREPAID INSURANCE", "PREPAID RENT",
+                    "VEHICLES", "FURNITURE", "EQUIPMENT", "ACCUMULATED DEPRECIATION - EQUIPMENT"
+                };
+            case "LIABILITY":
+                return new String[]{
+                    "ACCOUNTS PAYABLE", "SALARIES PAYABLE", "UNEARNED REVENUE", "NOTES PAYABLE"
+                };
+            case "EQUITY":
+                return new String[]{
+                    "OWNER'S CAPITAL", "OWNER'S DRAWING"
+                };
+            case "REVENUE":
+                return new String[]{
+                    "SERVICE REVENUE"
+                };
+            case "EXPENSE":
+                return new String[]{
+                    "ADVERTISING EXPENSE", "DEPRECIATION EXPENSE", "INSURANCE EXPENSE",
+                    "MAINTENANCE EXPENSE", "PROFESSIONAL FEES EXPENSE", "RENT EXPENSE",
+                    "REPAIRS EXPENSE", "SALARIES EXPENSE", "SUPPLIES EXPENSE",
+                    "UTILITIES EXPENSE", "INTEREST EXPENSE"
+                };
+            default:
+                return ACCOUNT_CHOICES;
+        }
+    }
+
+    private String getTypeForTitle(String title) {
+        if (title == null) return null;
+        String upper = title.trim().toUpperCase();
+        for (String t : new String[]{"ASSET", "LIABILITY", "EQUITY", "REVENUE", "EXPENSE"}) {
+            for (String acc : getTitlesForType(t)) {
+                if (acc.equalsIgnoreCase(upper)) {
+                    return t;
+                }
+            }
+        }
+        return null;
+    }
+
+    public boolean isValidAccountTitle(String title) {
+        if (title == null) return false;
+        String upper = title.trim().toUpperCase();
+        for (String acc : ACCOUNT_CHOICES) {
+            if (acc.equalsIgnoreCase(upper)) return true;
+        }
+        return false;
+    }
+
+    // UI Colors matching theme
     private final Color SIDEBAR_BG = new Color(20, 20, 20);
     private final Color MAIN_BG = new Color(245, 245, 245);
     private final Color CARD_BG = Color.WHITE;
@@ -246,7 +307,6 @@ public class journal extends JPanel {
             refreshTable();
         });
 
-        // NEW: Export CSV button
         JButton exportBtn = new JButton("Export CSV");
         exportBtn.setFont(new Font("Segoe UI", Font.BOLD, 13));
         exportBtn.setBackground(Color.WHITE);
@@ -257,6 +317,7 @@ public class journal extends JPanel {
                 BorderFactory.createLineBorder(new Color(180, 180, 180), 1),
                 new EmptyBorder(8, 20, 8, 20)));
         exportBtn.addActionListener(e -> ReportExports.exportJournal(this, this));
+        
         JPanel headerButtons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 12, 0));
         headerButtons.setBackground(MAIN_BG);
         headerButtons.add(exportBtn);
@@ -281,7 +342,6 @@ public class journal extends JPanel {
 
         // Date
         datePicker = new DatePicker();
-        // Set initial date
         datePicker.setDate(new SimpleDateFormat("dd-MM-yyyy").format(new Date()));
 
         // Category combo
@@ -300,18 +360,31 @@ public class journal extends JPanel {
         descScroll.setBorder(BorderFactory.createLineBorder(BORDER_COLOR, 1));
         descScroll.setBackground(Color.WHITE);
 
-        // Account fields & combos
-        JComboBox<String> drAccountCombo = new JComboBox<>(ACCOUNT_CHOICES);
-        JComboBox<String> crAccountCombo = new JComboBox<>(ACCOUNT_CHOICES);
-        styleComboBox(drAccountCombo);
-        styleComboBox(crAccountCombo);
+        // Account fields & combos initialized blank
+        JComboBox<String> drAccountCombo = new JComboBox<>();
+        JComboBox<String> crAccountCombo = new JComboBox<>();
+        styleSearchableComboBox(drAccountCombo);
+        styleSearchableComboBox(crAccountCombo);
+        
+        drAccountCombo.getEditor().setItem("");
+        crAccountCombo.getEditor().setItem("");
+
         JTextField amtField = createStyledTextField("");
 
         String[] accountTypes = {"ASSET", "EQUITY", "EXPENSE", "LIABILITY", "REVENUE"};
+        
+        // Type combos initialized blank
         JComboBox<String> drTypeCombo = new JComboBox<>(accountTypes);
-        styleComboBox(drTypeCombo);
         JComboBox<String> crTypeCombo = new JComboBox<>(accountTypes);
+        styleComboBox(drTypeCombo);
         styleComboBox(crTypeCombo);
+        
+        drTypeCombo.setSelectedItem(null);
+        crTypeCombo.setSelectedItem(null);
+
+        // --- SEARCHABLE & AUTOMATIC BIDIRECTIONAL LINKING ---
+        setupSearchableComboBehavior(drAccountCombo, drTypeCombo);
+        setupSearchableComboBehavior(crAccountCombo, crTypeCombo);
 
         // ROW 0: Date (col 0), Entry Category (col 1), Description (col 2, span 3 rows)
         gbc.gridy = 0;
@@ -369,13 +442,19 @@ public class journal extends JPanel {
         clearBtn.addActionListener(e -> {
             descArea.setText("");
             amtField.setText("");
-            drAccountCombo.setSelectedIndex(0);
-            crAccountCombo.setSelectedIndex(0);
+            drTypeCombo.setSelectedItem(null);
+            crTypeCombo.setSelectedItem(null);
+            
+            drAccountCombo.setModel(new DefaultComboBoxModel<>(ACCOUNT_CHOICES));
+            crAccountCombo.setModel(new DefaultComboBoxModel<>(ACCOUNT_CHOICES));
+            drAccountCombo.setSelectedItem(null);
+            crAccountCombo.setSelectedItem(null);
+            drAccountCombo.getEditor().setItem("");
+            crAccountCombo.getEditor().setItem("");
+
             datePicker.setDate(new SimpleDateFormat("dd-MM-yyyy").format(new Date()));
             entryTypeCombo.setSelectedIndex(0);
             entryTypeCombo.setEnabled(true);
-            drTypeCombo.setSelectedIndex(0);
-            crTypeCombo.setSelectedIndex(0);
             editingRecord[0] = null;
             addBtn.setText("Add transaction");
         });
@@ -384,16 +463,32 @@ public class journal extends JPanel {
             try {
                 String date = datePicker.getDateString();
                 String desc = descArea.getText().trim();
+                
                 String drAcc = (String) drAccountCombo.getSelectedItem();
+                if (drAccountCombo.isEditable() && drAccountCombo.getEditor().getItem() != null) {
+                    drAcc = drAccountCombo.getEditor().getItem().toString();
+                }
+
                 String crAcc = (String) crAccountCombo.getSelectedItem();
+                if (crAccountCombo.isEditable() && crAccountCombo.getEditor().getItem() != null) {
+                    crAcc = crAccountCombo.getEditor().getItem().toString();
+                }
+
                 String drType = (String) drTypeCombo.getSelectedItem();
                 String crType = (String) crTypeCombo.getSelectedItem();
                 String amtText = amtField.getText().trim();
 
-                if (date.isEmpty() || desc.isEmpty() || drAcc.isEmpty() || crAcc.isEmpty() || amtText.isEmpty()) {
+                if (date.isEmpty() || desc.isEmpty() || drAcc == null || drAcc.trim().isEmpty() || crAcc == null || crAcc.trim().isEmpty() || drType == null || crType == null || amtText.isEmpty()) {
                     JOptionPane.showMessageDialog(this, "Please fill out all fields.", "Validation Error", JOptionPane.WARNING_MESSAGE);
                     return;
                 }
+
+                // Strict validation: ensure accounts match valid choices
+                if (!isValidAccountTitle(drAcc) || !isValidAccountTitle(crAcc)) {
+                    JOptionPane.showMessageDialog(this, "Please select valid existing account titles from the dropdown list.", "Invalid Account", JOptionPane.WARNING_MESSAGE);
+                    return;
+                }
+
                 if (drAcc.equalsIgnoreCase(crAcc)) {
                     JOptionPane.showMessageDialog(this, "Debit and Credit accounts must be different.", "Validation Error", JOptionPane.WARNING_MESSAGE);
                     return;
@@ -406,8 +501,8 @@ public class journal extends JPanel {
                 }
 
                 List<EntryLine> updatedLines = new ArrayList<>();
-                updatedLines.add(new EntryLine(drAcc, drType, amount, 0.0));
-                updatedLines.add(new EntryLine(crAcc, crType, 0.0, amount));
+                updatedLines.add(new EntryLine(drAcc.trim().toUpperCase(), drType, amount, 0.0));
+                updatedLines.add(new EntryLine(crAcc.trim().toUpperCase(), crType, 0.0, amount));
 
                 if (editingRecord[0] != null) {
                     JournalRecord record = editingRecord[0];
@@ -462,10 +557,14 @@ public class journal extends JPanel {
             editingRecord[0] = record;
             datePicker.setDate(record.date);
             descArea.setText(record.description);
-            drAccountCombo.setSelectedItem(debitLine.account);
-            crAccountCombo.setSelectedItem(creditLine.account);
+
             drTypeCombo.setSelectedItem(debitLine.type);
             crTypeCombo.setSelectedItem(creditLine.type);
+            drAccountCombo.setModel(new DefaultComboBoxModel<>(getTitlesForType(debitLine.type)));
+            crAccountCombo.setModel(new DefaultComboBoxModel<>(getTitlesForType(creditLine.type)));
+            drAccountCombo.setSelectedItem(debitLine.account);
+            crAccountCombo.setSelectedItem(creditLine.account);
+
             amtField.setText(String.valueOf(debitLine.debit));
             entryTypeCombo.setSelectedItem(record.isAdjusting ? "Adjusting Entry" : "Regular Entry");
             addBtn.setText("Save changes");
@@ -498,6 +597,102 @@ public class journal extends JPanel {
         });
 
         return card;
+    }
+
+    private void styleSearchableComboBox(JComboBox<String> combo) {
+        combo.setEditable(true);
+        combo.setFont(new Font("Segoe UI", Font.PLAIN, 14));
+        combo.setBackground(Color.WHITE);
+        combo.setBorder(BorderFactory.createLineBorder(BORDER_COLOR, 1));
+        
+        JTextField editor = (JTextField) combo.getEditor().getEditorComponent();
+        editor.setFont(new Font("Segoe UI", Font.PLAIN, 14));
+    }
+
+    private void setupSearchableComboBehavior(JComboBox<String> accountCombo, JComboBox<String> typeCombo) {
+        JTextField editor = (JTextField) accountCombo.getEditor().getEditorComponent();
+        final boolean[] isUpdating = {false};
+
+        // 1. Filter dropdown items and automatically fill matching Type as user types
+        editor.addKeyListener(new java.awt.event.KeyAdapter() {
+            @Override
+            public void keyReleased(java.awt.event.KeyEvent e) {
+                if (isUpdating[0]) return;
+                
+                if (e.getKeyCode() == java.awt.event.KeyEvent.VK_ENTER ||
+                    e.getKeyCode() == java.awt.event.KeyEvent.VK_UP ||
+                    e.getKeyCode() == java.awt.event.KeyEvent.VK_DOWN) {
+                    return;
+                }
+
+                SwingUtilities.invokeLater(() -> {
+                    String text = editor.getText();
+                    if (text == null || text.trim().isEmpty()) {
+                        accountCombo.hidePopup();
+                        return;
+                    }
+
+                    // Automatically fill the Type field when title matches
+                    String matchedType = getTypeForTitle(text);
+                    if (matchedType != null) {
+                        isUpdating[0] = true;
+                        typeCombo.setSelectedItem(matchedType);
+                        isUpdating[0] = false;
+                    }
+
+                    // Search ALL valid accounts (not just current type filter) so typing works regardless of type selection
+                    String[] allTitles = ACCOUNT_CHOICES;
+
+                    List<String> filtered = new ArrayList<>();
+                    for (String title : allTitles) {
+                        if (title.toUpperCase().contains(text.toUpperCase())) {
+                            filtered.add(title);
+                        }
+                    }
+
+                    isUpdating[0] = true;
+                    if (!filtered.isEmpty()) {
+                        accountCombo.setModel(new DefaultComboBoxModel<>(filtered.toArray(new String[0])));
+                        editor.setText(text);
+                        accountCombo.showPopup();
+                    } else {
+                        accountCombo.hidePopup();
+                    }
+                    isUpdating[0] = false;
+                });
+            }
+        });
+
+        // 2. Synchronize Type when selection is chosen from dropdown list
+        accountCombo.addActionListener(e -> {
+            if (isUpdating[0]) return;
+            Object selectedObj = accountCombo.getSelectedItem();
+            if (selectedObj != null) {
+                String selAcc = selectedObj.toString();
+                if (!selAcc.trim().isEmpty()) {
+                    String matchedType = getTypeForTitle(selAcc);
+                    if (matchedType != null) {
+                        isUpdating[0] = true;
+                        typeCombo.setSelectedItem(matchedType);
+                        isUpdating[0] = false;
+                    }
+                }
+            }
+        });
+
+        // 3. Update account list options when Type changes manually
+        typeCombo.addActionListener(e -> {
+            if (isUpdating[0]) return;
+            isUpdating[0] = true;
+            String selType = (String) typeCombo.getSelectedItem();
+            if (selType != null) {
+                String[] titles = getTitlesForType(selType);
+                accountCombo.setModel(new DefaultComboBoxModel<>(titles));
+                accountCombo.setSelectedItem(null);
+                editor.setText("");
+            }
+            isUpdating[0] = false;
+        });
     }
 
     private JPanel createFieldGroup(String labelStr, Component comp) {
@@ -584,7 +779,6 @@ public class journal extends JPanel {
             }
         });
 
-        // Status column badge renderer matching reference Image #9
         table.getColumnModel().getColumn(8).setCellRenderer(new DefaultTableCellRenderer() {
             @Override
             public Component getTableCellRendererComponent(JTable t, Object v, boolean s, boolean f, int r, int c) {

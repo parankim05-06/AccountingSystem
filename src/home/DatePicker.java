@@ -1,7 +1,6 @@
 package home;
 
 import javax.swing.*;
-import javax.swing.border.LineBorder;
 import java.awt.*;
 import java.text.SimpleDateFormat;
 import java.util.Calendar;
@@ -93,24 +92,38 @@ public class DatePicker extends JPanel {
         Component[] comps = grid.getComponents();
         for (int i = 7; i < comps.length; i++) grid.remove(comps[i]);
 
-        Calendar temp = (Calendar) cal.clone();
-        temp.set(Calendar.DAY_OF_MONTH, 1);
-        int startDay = temp.get(Calendar.DAY_OF_WEEK) - 1;
-        int maxDays = temp.getActualMaximum(Calendar.DAY_OF_MONTH);
-        Date today = new Date();
+        Calendar iterCal = (Calendar) cal.clone();
+        iterCal.set(Calendar.DAY_OF_MONTH, 1);
+        int startDay = iterCal.get(Calendar.DAY_OF_WEEK) - 1;
+        int maxDays = iterCal.getActualMaximum(Calendar.DAY_OF_MONTH);
+
+        // Normalize today's date to midnight for clean comparison
+        Calendar todayCal = Calendar.getInstance();
+        todayCal.set(Calendar.HOUR_OF_DAY, 0);
+        todayCal.set(Calendar.MINUTE, 0);
+        todayCal.set(Calendar.SECOND, 0);
+        todayCal.set(Calendar.MILLISECOND, 0);
 
         for (int i = 0; i < startDay; i++) grid.add(new JLabel(""));
 
         for (int d = 1; d <= maxDays; d++) {
-            temp.set(Calendar.DAY_OF_MONTH, d);
+            // Create a distinct final copy of the date for this specific button click
+            final Calendar dayCal = (Calendar) cal.clone();
+            dayCal.set(Calendar.DAY_OF_MONTH, d);
+            dayCal.set(Calendar.HOUR_OF_DAY, 0);
+            dayCal.set(Calendar.MINUTE, 0);
+            dayCal.set(Calendar.SECOND, 0);
+            dayCal.set(Calendar.MILLISECOND, 0);
+
             JButton dayBtn = new JButton(String.valueOf(d));
             dayBtn.setMargin(new Insets(2, 2, 2, 2));
 
-            if (temp.getTime().after(today)) {
+            // Block dates strictly after today
+            if (dayCal.after(todayCal)) {
                 dayBtn.setEnabled(false);
             } else {
                 dayBtn.addActionListener(e -> {
-                    selectedDate = (Calendar) temp.clone();
+                    selectedDate = (Calendar) dayCal.clone();
                     dateField.setText(sdf.format(selectedDate.getTime()));
                     dialog.dispose();
                 });

@@ -1,3 +1,4 @@
 bin/
 sources.txt
 *.class
+output/
